@@ -5,7 +5,7 @@ import { documentationUrl, planCertificateLimit, planPrice, publicAppUrl, suppor
 
 const planFeatures = [
   'Every feature, no tiers',
-  'Daily expiry email for your team',
+  'Daily expiry alerts for your team',
   'Unlimited customers and deployment targets',
   'CSV import and export',
   'Owner, Admin, Operator and Viewer roles',

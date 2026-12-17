@@ -9,12 +9,12 @@ Atlas CertOps stores certificate metadata only. The schema has no fields for pri
 - **Roles:** Owners and Admins manage inventory. Operators run renewals, deployments and validations. Viewers read only. Only Owners manage memberships and invite teammates.
 - **Renewal integrity:** database triggers, not the UI, enforce that renewals close only through `complete_renewal()`, tasks complete in dependency order, and validations pass before closure.
 - **Audit:** clients can insert audit rows only as themselves, and no client policy allows updating or deleting them.
-- **Server-side code:** `invite-member` checks that the caller is the organization's Owner before using the service-role key. `expiry-digest` takes no caller input and sends each organization at most one digest per day, so an extra call can't send a second email.
+- **Server-side code:** `invite-member` checks that the caller is the organization's Owner before using the service-role key. Expiry alerts run inside the database from pg_cron; `create_expiry_alerts()` is not callable by clients.
 - **Demo:** `/demo` never calls Supabase. Its public TLS lookup is limited to a hardcoded allowlist and rejects private addresses.
 
 ## Keys
 
-Only `VITE_SUPABASE_URL` and the publishable key reach the browser. The service-role key and the email API key live only in Supabase function secrets.
+Only `VITE_SUPABASE_URL` and the publishable key reach the browser. The service-role key lives only in Supabase function secrets.
 
 ## Reporting a vulnerability
 
