@@ -137,19 +137,6 @@ export interface Notification {
   read: boolean
   createdAt: string
 }
-export interface LiveCertificateMetadata {
-  hostname: string
-  port: 443
-  commonName: string
-  sanNames: string[]
-  issuer: string
-  serialNumber: string
-  validFrom: string
-  expiresAt: string
-  fingerprint: string
-  tlsProtocol: string
-  inspectedAt: string
-}
 export interface AtlasData {
   customers: Customer[]
   environments: Environment[]

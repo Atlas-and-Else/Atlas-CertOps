@@ -75,11 +75,10 @@ Expiry alerts need no function or keys: the migration schedules `public.create_e
 | `VITE_PLAN_PRICE` | When selling | Price text on the landing page, e.g. `$X per year`. Leave unset until checkout is live |
 | `VITE_PLAN_CERTIFICATE_LIMIT` | No | Certificate cap shown on the landing page (default 250) |
 | `VITE_DOCUMENTATION_URL` | No | External docs link; defaults to the built-in `/docs` page |
-| `VITE_DEMO_INSPECTION_URL` | Static hosts only | Separately hosted demo TLS endpoint; defaults to `/api/demo-certificates` |
 
-## Demo TLS metadata endpoint
+## Hosting
 
-`api/demo-certificates.ts` (Vercel serverless) inspects only a hardcoded hostname allowlist on port 443. It rejects private or reserved addresses, pins the validated IP while keeping SNI, and returns public certificate metadata only. Don't widen the allowlist without reviewing DNS and egress risk.
+Static build on Cloudflare Workers (static assets), deployed by Workers Builds on every push to `main`: build command `pnpm build`, deploy command `npx wrangler deploy`. `wrangler.jsonc` serves `dist/` with SPA fallback; `public/_headers` sets security and cache headers. Public build settings live in `.env.production` (no secrets). Production URL: https://app.atlasandelse.com.
 
 ## Not included yet
 

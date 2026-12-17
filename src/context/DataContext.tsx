@@ -1,11 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { demoData } from '../data/demo'
 import { canCompleteRenewal } from '../lib/domain'
 import { supabase } from '../lib/supabase'
 import { SupabaseDataRepository } from '../services/supabaseData'
-import { fetchDemoCertificates, readCachedDemoCertificates } from '../services/demoCertificateService'
 import type { ImportedCertificateRow } from '../lib/importCsv'
-import type { AtlasData, Certificate, LiveCertificateMetadata, RenewalTask, Role } from '../types'
+import type { AtlasData, Certificate, RenewalTask, Role } from '../types'
 import { useAuth } from './AuthContext'
 
 export interface DataState extends AtlasData {
@@ -13,11 +12,6 @@ export interface DataState extends AtlasData {
   loading: boolean
   error: string | null
   refresh(): Promise<void>
-  liveCertificates: LiveCertificateMetadata[]
-  liveCertificateStatus: 'unavailable' | 'cached' | 'refreshing' | 'live' | 'error'
-  liveCertificateError: string | null
-  liveCertificatesRefreshedAt: string | null
-  refreshLiveCertificates(force?: boolean): Promise<void>
   completeTask(taskId: string): Promise<void>
   recordValidation(taskId: string, passed: boolean): Promise<void>
   closeRenewal(
@@ -113,48 +107,12 @@ export const emptyData: AtlasData = {
 
 export function DemoDataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AtlasData>(() => structuredClone(demoData))
-  const cached = useMemo(() => readCachedDemoCertificates(), [])
-  const [liveCertificates, setLiveCertificates] = useState<LiveCertificateMetadata[]>(cached?.items ?? [])
-  const [liveCertificateStatus, setLiveCertificateStatus] = useState<DataState['liveCertificateStatus']>(
-    cached ? 'cached' : 'unavailable',
-  )
-  const [liveCertificateError, setLiveCertificateError] = useState<string | null>(null)
-  const [liveCertificatesRefreshedAt, setLiveCertificatesRefreshedAt] = useState<string | null>(
-    cached?.refreshedAt ?? null,
-  )
-  const refreshLiveCertificates = useCallback(
-    async (force = false) => {
-      setLiveCertificateStatus('refreshing')
-      setLiveCertificateError(null)
-      try {
-        const result = await fetchDemoCertificates(force)
-        setLiveCertificates(result.items)
-        setLiveCertificatesRefreshedAt(result.refreshedAt)
-        setLiveCertificateStatus('live')
-      } catch (cause) {
-        setLiveCertificateError(cause instanceof Error ? cause.message : 'Live inspection is temporarily unavailable.')
-        setLiveCertificateStatus(liveCertificates.length ? 'cached' : 'error')
-      }
-    },
-    [liveCertificates.length],
-  )
-  const inspectionStarted = useRef(false)
-  useEffect(() => {
-    if (inspectionStarted.current) return
-    inspectionStarted.current = true
-    void refreshLiveCertificates(false)
-  }, [refreshLiveCertificates])
   const value = useMemo<DataState>(
     () => ({
       ...data,
       mode: 'demo',
       loading: false,
       error: null,
-      liveCertificates,
-      liveCertificateStatus,
-      liveCertificateError,
-      liveCertificatesRefreshedAt,
-      refreshLiveCertificates,
       async refresh() {},
       async completeTask(taskId) {
         setData(recordDemoTask(data, taskId, 'Completed'))
@@ -428,14 +386,7 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
         }))
       },
     }),
-    [
-      data,
-      liveCertificates,
-      liveCertificateStatus,
-      liveCertificateError,
-      liveCertificatesRefreshedAt,
-      refreshLiveCertificates,
-    ],
+    [data],
   )
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }
@@ -492,11 +443,6 @@ export function SupabaseDataProvider({ children }: { children: ReactNode }) {
       loading,
       error,
       refresh,
-      liveCertificates: [],
-      liveCertificateStatus: 'unavailable',
-      liveCertificateError: null,
-      liveCertificatesRefreshedAt: null,
-      async refreshLiveCertificates() {},
       completeTask: (id) => mutate((repo) => repo.completeTask(id)),
       recordValidation: (id, passed) => mutate((repo) => repo.recordValidation(id, passed)),
       closeRenewal: (id, input) => mutate((repo) => repo.closeRenewal(id, input)),
