@@ -62,12 +62,11 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 supabase functions deploy invite-member
 supabase functions deploy expiry-digest --no-verify-jwt
 supabase secrets set PUBLIC_APP_URL=https://YOUR_APP_HOST \
-  CRON_SECRET=$(openssl rand -hex 32) \
-  RESEND_API_KEY=re_... \
-  DIGEST_FROM="Atlas CertOps <alerts@YOUR_DOMAIN>"
+  DIGEST_FROM="Atlas CertOps <alerts@YOUR_DOMAIN>" \
+  RESEND_API_KEY=re_...
 ```
 
-Schedule the digest once a day. In the Supabase dashboard, open Integrations → Cron, create a job that sends an HTTP POST to `https://YOUR_PROJECT.supabase.co/functions/v1/expiry-digest` with the header `Authorization: Bearer <CRON_SECRET>`, at a time such as `0 14 * * *` (14:00 UTC).
+`expiry-digest` takes no caller secret. It sends each organization at most one digest per UTC day, so extra calls are harmless. Schedule it once a day with pg_cron and pg_net (Integrations → Cron in the dashboard, or SQL): an HTTP POST to `https://YOUR_PROJECT.supabase.co/functions/v1/expiry-digest` at a time such as `0 15 * * *` (15:00 UTC, 7:00 Pacific).
 
 ## Environment variables
 
