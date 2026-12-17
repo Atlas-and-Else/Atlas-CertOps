@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { demoData } from '../data/demo'
 import { canCompleteRenewal } from '../lib/domain'
 import { supabase } from '../lib/supabase'
