@@ -15,7 +15,7 @@ Certificate lifecycle operations for MSPs and lean infrastructure teams. Atlas t
 - Renewals generated from deployment targets: a deploy task and a validation task per target
 - Validation tasks take an explicit Passed or Failed result and unlock only after their deployment is done
 - A renewal closes only when every task is done and every validation passed, and closing records the renewed certificate's expiry (plus serial and fingerprint, optional)
-- Daily expiry email digest and in-app notification (`expiry-digest` Edge Function)
+- Daily in-app expiry alerts (pg_cron job `daily-expiry-alerts`, 15:00 UTC)
 - Owner invites teammates as Admin, Operator or Viewer (`invite-member` Edge Function)
 - Audit trail of changes, exportable as CSV
 
@@ -52,7 +52,7 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 3. Auth settings:
    - **URL configuration:** set the Site URL to your app's URL, and allow redirects to `https://YOUR_APP_HOST/app` and `https://YOUR_APP_HOST/reset-password` (plus the localhost equivalents).
-   - **SMTP:** set a custom SMTP provider (for example Resend). The built-in sender is rate-limited and not meant for production, and password resets and invites depend on it.
+   - **SMTP:** set custom SMTP (this deployment uses Google Workspace: `smtp.gmail.com`, port 465, an app password). The built-in sender is rate-limited and not meant for production, and password resets and invites depend on it.
    - **Leaked-password protection:** turn it on.
 4. Copy `.env.example` to `.env.local` and fill it in. Only the publishable key goes in frontend config. Never put a secret key, `service_role` key or database password in a `VITE_` variable.
 
@@ -60,14 +60,9 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ```bash
 supabase functions deploy invite-member
-supabase functions deploy expiry-digest --no-verify-jwt
-supabase secrets set PUBLIC_APP_URL=https://YOUR_APP_HOST \
-  CRON_SECRET=$(openssl rand -hex 32) \
-  RESEND_API_KEY=re_... \
-  DIGEST_FROM="Atlas CertOps <alerts@YOUR_DOMAIN>"
 ```
 
-Schedule the digest once a day. In the Supabase dashboard, open Integrations → Cron, create a job that sends an HTTP POST to `https://YOUR_PROJECT.supabase.co/functions/v1/expiry-digest` with the header `Authorization: Bearer <CRON_SECRET>`, at a time such as `0 14 * * *` (14:00 UTC).
+Expiry alerts need no function or keys: the migration schedules `public.create_expiry_alerts()` with pg_cron once a day. It adds at most one org-wide notification per organization per UTC day.
 
 ## Environment variables
 
