@@ -3041,3 +3041,96 @@ textarea:focus {
     padding: 9px;
   }
 }
+
+/* Renewal task actions and close-out */
+.task-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.task-actions .form-error {
+  flex-basis: 100%;
+  text-align: right;
+}
+.close-renewal {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface2);
+}
+.close-renewal > strong,
+.close-renewal > .form-error {
+  grid-column: 1 / -1;
+}
+.close-renewal label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+}
+.close-renewal label small {
+  color: var(--muted);
+  font-weight: 400;
+}
+@media (max-width: 760px) {
+  .close-renewal {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* CSV import and team invites */
+.import-preview {
+  display: grid;
+  gap: 8px;
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface2);
+}
+.import-errors {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--red);
+}
+.invite-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px auto;
+  align-items: end;
+  gap: 10px;
+}
+@media (max-width: 760px) {
+  .invite-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Single-plan pricing */
+.pricing-grid.pricing-single {
+  grid-template-columns: minmax(0, 420px);
+  justify-content: center;
+}
+.plan-features {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+.plan-features li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.plan-features svg {
+  color: var(--green);
+  flex: none;
+}

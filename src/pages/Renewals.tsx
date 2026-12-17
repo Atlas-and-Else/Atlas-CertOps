@@ -5,6 +5,7 @@ import { EmptyState } from '../components/EmptyState'
 import { Modal } from '../components/Modal'
 import { PageHeader } from '../components/PageHeader'
 import { StatusBadge } from '../components/StatusBadge'
+import { CloseRenewal, TaskActions } from '../components/TaskActions'
 import { WorkflowTimeline } from '../components/WorkflowTimeline'
 import { useData } from '../context/DataContext'
 import { daysUntil, formatDate, progressForTasks } from '../lib/domain'
@@ -160,18 +161,10 @@ export function Renewals() {
                             ? `${task.status} · ${task.validationResult}`
                             : task.status}
                         </StatusBadge>
-                        {['Pending', 'In Progress'].includes(task.status) && (
-                          <button className="button tiny" onClick={() => void data.completeTask(task.id)}>
-                            Mark complete
-                          </button>
-                        )}
-                        {task.status === 'Failed' && (
-                          <button className="button tiny" onClick={() => void data.retryTask(task.id)}>
-                            Retry
-                          </button>
-                        )}
+                        <TaskActions task={task} />
                       </div>
                     ))}
+                    <CloseRenewal workflow={workflow} tasks={tasks} />
                   </div>
                 </div>
               </details>

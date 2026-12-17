@@ -1,6 +1,6 @@
 import { ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 function AuthFrame({ children }: { children: React.ReactNode }) {
@@ -56,6 +56,9 @@ export function Login() {
         <button className="button primary" disabled={busy || Boolean(auth.configurationError)}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        <p className="auth-switch">
+          <Link to="/forgot-password">Forgot password?</Link>
+        </p>
         <p className="auth-switch">
           New to Atlas? <Link to="/signup">Create a workspace</Link>
         </p>
@@ -155,6 +158,110 @@ export function Onboarding() {
         </button>
         <button type="button" className="button secondary" onClick={() => void auth.signOut()}>
           Sign out
+        </button>
+      </form>
+    </AuthFrame>
+  )
+}
+
+export function ForgotPassword() {
+  const auth = useAuth()
+  const [sent, setSent] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await auth.requestPasswordReset(String(new FormData(event.currentTarget).get('email')))
+      setSent(true)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to send the reset email.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <AuthFrame>
+      <form className="login-card" onSubmit={submit}>
+        <span className="eyebrow">Account recovery</span>
+        <h1>Reset your password</h1>
+        {sent ? (
+          <p className="form-success">If that address has an account, a reset link is on its way.</p>
+        ) : (
+          <>
+            <p>We’ll email you a link to choose a new password.</p>
+            <label>
+              Email
+              <input name="email" type="email" autoComplete="email" required />
+            </label>
+            {error && <p className="form-error">{error}</p>}
+            <button className="button primary" disabled={busy || Boolean(auth.configurationError)}>
+              {busy ? 'Sending…' : 'Send reset link'}
+            </button>
+          </>
+        )}
+        <p className="auth-switch">
+          <Link to="/login">Back to sign in</Link>
+        </p>
+      </form>
+    </AuthFrame>
+  )
+}
+
+/** Landing page for password-reset and invite links. Supabase signs the user in from the link first. */
+export function ResetPassword() {
+  const auth = useAuth()
+  const navigate = useNavigate()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  if (auth.loading) return <div className="app-loading">Checking your link…</div>
+  if (!auth.user)
+    return (
+      <AuthFrame>
+        <div className="login-card">
+          <h1>This link has expired</h1>
+          <p>Request a new reset link and use it within the hour.</p>
+          <Link className="button primary" to="/forgot-password">
+            Send a new link
+          </Link>
+        </div>
+      </AuthFrame>
+    )
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const password = String(form.get('password'))
+    if (password !== String(form.get('confirm'))) return setError('The passwords don’t match.')
+    setBusy(true)
+    setError('')
+    try {
+      await auth.updatePassword(password)
+      navigate('/app', { replace: true })
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to update your password.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <AuthFrame>
+      <form className="login-card" onSubmit={submit}>
+        <span className="eyebrow">Account security</span>
+        <h1>Choose a password</h1>
+        <p>Signed in as {auth.user.email}.</p>
+        <label>
+          New password
+          <input name="password" type="password" autoComplete="new-password" required minLength={8} />
+        </label>
+        <label>
+          Confirm password
+          <input name="confirm" type="password" autoComplete="new-password" required minLength={8} />
+        </label>
+        {error && <p className="form-error">{error}</p>}
+        <button className="button primary" disabled={busy}>
+          {busy ? 'Saving…' : 'Save password'}
         </button>
       </form>
     </AuthFrame>

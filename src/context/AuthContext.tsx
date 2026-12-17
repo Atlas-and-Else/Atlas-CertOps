@@ -19,6 +19,8 @@ interface AuthState {
   signIn(email: string, password: string): Promise<void>
   signUp(email: string, password: string, fullName: string): Promise<{ confirmationRequired: boolean }>
   signOut(): Promise<void>
+  requestPasswordReset(email: string): Promise<void>
+  updatePassword(password: string): Promise<void>
   bootstrapOrganization(name: string): Promise<void>
   refreshMembership(): Promise<void>
 }
@@ -123,6 +125,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(null)
         setMembership(null)
         setMembershipError(null)
+      },
+      async requestPasswordReset(email) {
+        if (!supabase) throw new Error(supabaseConfigurationError ?? 'Supabase is unavailable.')
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/reset-password`,
+        })
+        if (error) throw error
+      },
+      async updatePassword(password) {
+        if (!supabase) throw new Error(supabaseConfigurationError ?? 'Supabase is unavailable.')
+        const { error } = await supabase.auth.updateUser({ password })
+        if (error) throw error
       },
       async bootstrapOrganization(name) {
         if (!supabase) throw new Error('Supabase is unavailable.')

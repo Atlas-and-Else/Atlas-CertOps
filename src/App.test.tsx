@@ -86,6 +86,16 @@ describe('route isolation', () => {
     expect(screen.getAllByText('Cannot close until verified').length).toBeGreaterThan(0)
     expect(screen.getAllByRole('list', { name: 'Renewal lifecycle' }).length).toBe(demoData.workflows.length)
   })
+  it('takes a pass or fail result for validation tasks and blocks them until deployment is done', async () => {
+    renderRoute('/demo/renewals')
+    expect(await screen.findByRole('heading', { name: 'Renewal operations' })).toBeInTheDocument()
+    const passed = screen.getAllByRole('button', { name: 'Passed' })
+    expect(passed.length).toBeGreaterThan(0)
+    passed.forEach((button) => expect(button).toBeDisabled())
+    expect(screen.getAllByRole('button', { name: 'Failed' }).length).toBe(passed.length)
+    expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Close renewal' })).not.toBeInTheDocument()
+  })
   it('renders public documentation and security routes', async () => {
     const docs = renderRoute('/docs')
     expect(

@@ -4,7 +4,8 @@ import { canCompleteRenewal } from '../lib/domain'
 import { supabase } from '../lib/supabase'
 import { SupabaseDataRepository } from '../services/supabaseData'
 import { fetchDemoCertificates, readCachedDemoCertificates } from '../services/demoCertificateService'
-import type { AtlasData, Certificate, LiveCertificateMetadata, RenewalTask } from '../types'
+import type { ImportedCertificateRow } from '../lib/importCsv'
+import type { AtlasData, Certificate, LiveCertificateMetadata, RenewalTask, Role } from '../types'
 import { useAuth } from './AuthContext'
 
 export interface DataState extends AtlasData {
@@ -18,6 +19,13 @@ export interface DataState extends AtlasData {
   liveCertificatesRefreshedAt: string | null
   refreshLiveCertificates(force?: boolean): Promise<void>
   completeTask(taskId: string): Promise<void>
+  recordValidation(taskId: string, passed: boolean): Promise<void>
+  closeRenewal(
+    workflowId: string,
+    input: { expiresAt: string; serialNumber?: string; fingerprint?: string },
+  ): Promise<void>
+  importCertificates(rows: ImportedCertificateRow[]): Promise<void>
+  inviteMember(email: string, role: Exclude<Role, 'owner'>): Promise<void>
   retryTask(taskId: string): Promise<void>
   addCertificate(certificate: Certificate): Promise<void>
   updateCertificate(id: string, changes: Partial<Certificate>): Promise<void>
@@ -56,6 +64,40 @@ export interface DataState extends AtlasData {
   markNotificationsRead(): Promise<void>
 }
 const DataContext = createContext<DataState | null>(null)
+
+function recordDemoTask(current: AtlasData, taskId: string, outcome: 'Completed' | 'Passed' | 'Failed'): AtlasData {
+  const task = current.tasks.find((item) => item.id === taskId)
+  if (!task) return current
+  const blocked = task.dependencies.some(
+    (dependency) => current.tasks.find((item) => item.id === dependency)?.status !== 'Completed',
+  )
+  if (outcome !== 'Failed' && blocked) throw new Error('Complete the tasks this one depends on first.')
+  const updated: RenewalTask =
+    outcome === 'Failed'
+      ? { ...task, status: 'Failed', validationResult: 'Failed' }
+      : {
+          ...task,
+          status: 'Completed',
+          completedAt: new Date().toISOString(),
+          validationResult: outcome === 'Passed' ? 'Passed' : task.validationResult,
+        }
+  return {
+    ...current,
+    tasks: current.tasks.map((item) => (item.id === taskId ? updated : item)),
+    auditEvents: [
+      {
+        id: crypto.randomUUID(),
+        action: outcome === 'Completed' ? 'task.completed' : `validation.${outcome.toLowerCase()}`,
+        entityType: 'renewal_task',
+        entityId: taskId,
+        actor: 'Alex Morgan',
+        timestamp: new Date().toISOString(),
+        metadata: `${task.title} recorded as ${outcome.toLowerCase()} in demo mode.`,
+      },
+      ...current.auditEvents,
+    ],
+  }
+}
 export const emptyData: AtlasData = {
   customers: [],
   environments: [],
@@ -115,45 +157,88 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
       refreshLiveCertificates,
       async refresh() {},
       async completeTask(taskId) {
+        setData(recordDemoTask(data, taskId, 'Completed'))
+      },
+      async recordValidation(taskId, passed) {
+        setData(recordDemoTask(data, taskId, passed ? 'Passed' : 'Failed'))
+      },
+      async closeRenewal(workflowId, input) {
+        const workflow = data.workflows.find((item) => item.id === workflowId)
+        if (!workflow || !canCompleteRenewal(data.tasks.filter((task) => task.workflowId === workflowId)))
+          throw new Error('Every task must be complete and every validation must pass before closing.')
+        if (new Date(input.expiresAt).getTime() <= Date.now())
+          throw new Error('The renewed certificate must expire in the future.')
         setData((current) => {
-          const tasks = current.tasks.map(
-            (task): RenewalTask =>
-              task.id === taskId
-                ? {
-                    ...task,
-                    status: 'Completed',
-                    completedAt: new Date().toISOString(),
-                    validationResult: task.type === 'Validation' ? 'Passed' : task.validationResult,
-                  }
-                : task,
-          )
-          const changed = tasks.find((task) => task.id === taskId)
-          const workflows = current.workflows.map((workflow) =>
-            workflow.id === changed?.workflowId &&
-            canCompleteRenewal(tasks.filter((task) => task.workflowId === workflow.id))
-              ? { ...workflow, status: 'Completed' as const }
-              : workflow,
-          )
           return {
             ...current,
-            tasks,
-            workflows,
-            auditEvents: changed
-              ? [
-                  {
-                    id: crypto.randomUUID(),
-                    action: 'task.completed',
-                    entityType: 'renewal_task',
-                    entityId: changed.id,
-                    actor: 'Alex Morgan',
-                    timestamp: new Date().toISOString(),
-                    metadata: `${changed.title} marked complete in demo mode.`,
-                  },
-                  ...current.auditEvents,
-                ]
-              : current.auditEvents,
+            workflows: current.workflows.map((item) =>
+              item.id === workflowId ? { ...item, status: 'Completed' as const } : item,
+            ),
+            certificates: current.certificates.map((certificate) =>
+              certificate.id === workflow.certificateId
+                ? {
+                    ...certificate,
+                    expiresAt: input.expiresAt,
+                    notBefore: new Date().toISOString(),
+                    serialNumber: input.serialNumber || certificate.serialNumber,
+                    fingerprint: input.fingerprint || certificate.fingerprint,
+                    statusOverride: undefined,
+                  }
+                : certificate,
+            ),
+            auditEvents: [
+              {
+                id: crypto.randomUUID(),
+                action: 'renewal.completed',
+                entityType: 'renewal_workflow',
+                entityId: workflowId,
+                actor: 'Alex Morgan',
+                timestamp: new Date().toISOString(),
+                metadata: 'Renewal closed and certificate expiry updated in demo mode.',
+              },
+              ...current.auditEvents,
+            ],
           }
         })
+      },
+      async importCertificates(rows) {
+        setData((current) => {
+          const customers = [...current.customers]
+          const certificates: Certificate[] = rows.map((row) => {
+            let customer = customers.find((item) => item.name.toLowerCase() === row.customerName.toLowerCase())
+            if (!customer) {
+              customer = {
+                id: crypto.randomUUID(),
+                name: row.customerName,
+                slug: row.customerName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                industry: '',
+                environments: [],
+              }
+              customers.push(customer)
+            }
+            return {
+              id: crypto.randomUUID(),
+              customerId: customer.id,
+              environment: row.environment || 'Unassigned',
+              commonName: row.commonName,
+              sanNames: row.sanNames,
+              serialNumber: '',
+              issuer: row.issuer,
+              certificateAuthority: row.certificateAuthority,
+              notBefore: new Date().toISOString(),
+              expiresAt: row.expiresAt,
+              fingerprint: '',
+              renewalMethod: row.renewalMethod,
+              owner: row.ownerTeam || 'Unassigned',
+              ownerTeam: row.ownerTeam,
+              notes: '',
+            }
+          })
+          return { ...current, customers, certificates: [...certificates, ...current.certificates] }
+        })
+      },
+      async inviteMember() {
+        throw new Error('Invites are disabled in the demo workspace.')
       },
       async retryTask(taskId) {
         setData((current) => ({
@@ -413,6 +498,10 @@ export function SupabaseDataProvider({ children }: { children: ReactNode }) {
       liveCertificatesRefreshedAt: null,
       async refreshLiveCertificates() {},
       completeTask: (id) => mutate((repo) => repo.completeTask(id)),
+      recordValidation: (id, passed) => mutate((repo) => repo.recordValidation(id, passed)),
+      closeRenewal: (id, input) => mutate((repo) => repo.closeRenewal(id, input)),
+      importCertificates: (rows) => mutate((repo) => repo.importCertificates(rows)),
+      inviteMember: (email, role) => mutate((repo) => repo.inviteMember(email, role)),
       retryTask: (id) => mutate((repo) => repo.retryTask(id)),
       startRenewal: (id) => mutate((repo) => repo.startRenewal(id)),
       addCertificate: (certificate) => mutate((repo) => repo.createCertificate(certificate)),

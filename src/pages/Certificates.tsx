@@ -1,4 +1,4 @@
-import { ChevronDown, ListFilter, Plus, Search } from 'lucide-react'
+import { ChevronDown, ListFilter, Plus, Search, Upload } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
@@ -8,6 +8,7 @@ import { StatusBadge } from '../components/StatusBadge'
 import { useData } from '../context/DataContext'
 import { certificateStatus, daysUntil, formatDate } from '../lib/domain'
 import { useAppPath } from '../lib/routes'
+import { parseCertificateCsv, type CertificateImportResult } from '../lib/importCsv'
 import type { Certificate } from '../types'
 
 export function Certificates() {
@@ -17,6 +18,7 @@ export function Certificates() {
   const [status, setStatus] = useState('All statuses')
   const [customer, setCustomer] = useState('All customers')
   const [showAdd, setShowAdd] = useState(false)
+  const [showImport, setShowImport] = useState(false)
   const items = useMemo(
     () =>
       data.certificates
@@ -37,9 +39,14 @@ export function Certificates() {
         title="Certificate inventory"
         description={`${data.certificates.length} certificates monitored across ${data.customers.length} customers.`}
         actions={
-          <button className="button primary" onClick={() => setShowAdd(true)} disabled={data.customers.length === 0}>
-            <Plus size={16} /> Add certificate
-          </button>
+          <>
+            <button className="button secondary" onClick={() => setShowImport(true)}>
+              <Upload size={16} /> Import CSV
+            </button>
+            <button className="button primary" onClick={() => setShowAdd(true)} disabled={data.customers.length === 0}>
+              <Plus size={16} /> Add certificate
+            </button>
+          </>
         }
       />
       <div className="toolbar">
@@ -137,6 +144,7 @@ export function Certificates() {
         </div>
       )}
       {showAdd && <AddCertificate onClose={() => setShowAdd(false)} />}
+      {showImport && <ImportCertificates onClose={() => setShowImport(false)} />}
     </>
   )
 }
@@ -263,6 +271,70 @@ function AddCertificate({ onClose }: { onClose(): void }) {
           </button>
           <button className="button primary" disabled={busy}>
             {busy ? 'Adding…' : 'Add metadata'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function ImportCertificates({ onClose }: { onClose(): void }) {
+  const data = useData()
+  const [result, setResult] = useState<CertificateImportResult | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function readFile(file: File | undefined) {
+    setError('')
+    setResult(file ? parseCertificateCsv(await file.text()) : null)
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!result?.rows.length) return
+    setBusy(true)
+    setError('')
+    try {
+      await data.importCertificates(result.rows)
+      onClose()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Import failed. Nothing after the error was saved.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title="Import certificates from CSV" onClose={onClose}>
+      <form className="form-grid" onSubmit={submit}>
+        <div className="form-note full">
+          Use the same columns as Export inventory. Required: Common name, Customer, Expires. Optional: SANs (separated
+          by semicolons), Environment, Issuer, Certificate authority, Owner team, Renewal method. Customers and
+          environments that don’t exist yet are created.
+        </div>
+        <label className="full">
+          CSV file
+          <input type="file" accept=".csv,text/csv" onChange={(event) => void readFile(event.target.files?.[0])} />
+        </label>
+        {result && (
+          <div className="import-preview full">
+            <strong>
+              {result.rows.length} certificate{result.rows.length === 1 ? '' : 's'} ready to import
+              {result.errors.length ? `, ${result.errors.length} row(s) skipped` : ''}
+            </strong>
+            {result.errors.length > 0 && (
+              <ul className="import-errors">
+                {result.errors.slice(0, 20).map((message) => (
+                  <li key={message}>{message}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {error && <p className="form-error full">{error}</p>}
+        <div className="form-actions full">
+          <button type="button" className="button secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="button primary" disabled={busy || !result?.rows.length}>
+            {busy ? 'Importing…' : `Import ${result?.rows.length ?? ''}`.trim()}
           </button>
         </div>
       </form>

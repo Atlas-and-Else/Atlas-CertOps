@@ -8,6 +8,7 @@ import { WorkflowTimeline } from '../components/WorkflowTimeline'
 import { useData } from '../context/DataContext'
 import { certificateStatus, daysUntil, formatDate, progressForTasks } from '../lib/domain'
 import { useAppPath } from '../lib/routes'
+import { TaskActions } from '../components/TaskActions'
 
 export function CertificateDetail() {
   const { id } = useParams()
@@ -222,11 +223,7 @@ export function CertificateDetail() {
                       ? `${task.status} · ${task.validationResult}`
                       : task.status}
                   </StatusBadge>
-                  {task.status !== 'Completed' && task.status !== 'Blocked' && (
-                    <button className="button tiny" onClick={() => void data.completeTask(task.id)}>
-                      Mark complete
-                    </button>
-                  )}
+                  <TaskActions task={task} />
                 </div>
               ))}
             </div>
