@@ -1,4 +1,4 @@
-import { BookOpen, CheckCircle2, ExternalLink, PlugZap, Plus, Search, ShieldCheck } from 'lucide-react'
+import { BookOpen, CheckCircle2, ExternalLink, Plus, Search } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
@@ -423,53 +423,6 @@ export function ActivityPage() {
   )
 }
 
-const integrations = [
-  ['DigiCert', 'Certificate metadata and renewal status', 'Planned'],
-  ['AWS Certificate Manager', 'Inventory synchronization', 'Planned'],
-  ['HashiCorp Vault', 'External secret reference only', 'Planned'],
-  ['Kubernetes', 'Ingress discovery and deployment', 'Planned'],
-  ['Slack', 'Operational notifications', 'Available soon'],
-  ['Microsoft Teams', 'Operational notifications', 'Available soon'],
-]
-export function Integrations() {
-  return (
-    <>
-      <PageHeader
-        eyebrow="Extension points"
-        title="Integrations"
-        description="Connect the systems that issue, deploy, and observe certificates without moving private-key custody into Atlas."
-      />
-      <div className="integration-grid">
-        {integrations.map(([name, description, status]) => (
-          <article className="integration-card" key={name}>
-            <div className="integration-icon">
-              <PlugZap />
-            </div>
-            <div className="grow">
-              <h2>{name}</h2>
-              <p>{description}</p>
-            </div>
-            <StatusBadge>{status}</StatusBadge>
-            <button className="button secondary" disabled>
-              Configure
-            </button>
-          </article>
-        ))}
-      </div>
-      <div className="security-callout">
-        <ShieldCheck />
-        <div>
-          <strong>Integration security boundary</strong>
-          <p>
-            Atlas stores configuration metadata and external references. Provider credentials should use platform
-            secrets; private keys remain in the customer’s approved system of record.
-          </p>
-        </div>
-      </div>
-    </>
-  )
-}
-
 export function SettingsPage() {
   const data = useData()
   const auth = useAuth()
@@ -517,16 +470,12 @@ export function SettingsPage() {
         <section className="panel">
           <h2>Plan usage</h2>
           <div className="plan-label">
-            <span>Private beta · Team preview</span>
-            <strong>{data.certificates.length} / 500 certificates</strong>
+            <span>Atlas CertOps</span>
+            <strong>{data.certificates.length} certificates</strong>
           </div>
-          <div className="progress">
-            <i style={{ width: `${Math.min(100, data.certificates.length / 5)}%` }} />
-          </div>
-          <p className="muted">
-            No billing is active. Beta plan limits are preview values and may change before paid availability.
-          </p>
+          <p className="muted">One plan with every feature.</p>
         </section>
+        {data.mode === 'production' && auth.membership?.role === 'owner' && <InviteTeammate />}
         <section className="panel">
           <h2>Security posture</h2>
           <ul className="check-list">
@@ -546,5 +495,57 @@ export function SettingsPage() {
         </section>
       </div>
     </>
+  )
+}
+
+function InviteTeammate() {
+  const data = useData()
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+    const email = String(form.get('email')).trim()
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await data.inviteMember(email, String(form.get('role')) as 'admin' | 'operator' | 'viewer')
+      setMessage(`Invitation sent to ${email}.`)
+      formElement.reset()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to send the invitation.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="panel">
+      <h2>Team</h2>
+      <p className="muted">
+        Invite a teammate by email. They choose a password from the invite link and join this workspace.
+      </p>
+      <form className="invite-form" onSubmit={submit}>
+        <label>
+          Email
+          <input name="email" type="email" required autoComplete="off" />
+        </label>
+        <label>
+          Role
+          <select name="role" defaultValue="operator">
+            <option value="admin">Admin</option>
+            <option value="operator">Operator</option>
+            <option value="viewer">Viewer</option>
+          </select>
+        </label>
+        <button className="button primary" disabled={busy}>
+          {busy ? 'Sending…' : 'Send invite'}
+        </button>
+      </form>
+      {message && <p className="form-success">{message}</p>}
+      {error && <p className="form-error">{error}</p>}
+    </section>
   )
 }

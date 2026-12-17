@@ -1,13 +1,14 @@
 import { ArrowRight, Check, Network, ShieldCheck, Workflow } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { documentationUrl, publicAppUrl, supportHref } from '../lib/config'
+import { documentationUrl, planCertificateLimit, planPrice, publicAppUrl, supportHref } from '../lib/config'
 
-const plans = [
-  ['Free', '10', 'Evaluate one certificate estate'],
-  ['Pro', '100', 'Run certificate operations for a growing team'],
-  ['Team', '500', 'Coordinate multiple operators and customers'],
-  ['Business', '2,500', 'Scale MSP certificate operations'],
+const planFeatures = [
+  'Every feature, no tiers',
+  'Daily expiry email for your team',
+  'Unlimited customers and deployment targets',
+  'CSV import and export',
+  'Owner, Admin, Operator and Viewer roles',
 ] as const
 
 function SeoSync() {
@@ -151,17 +152,21 @@ export function Landing() {
           </Link>
         </section>
         <section className="pricing-section">
-          <span className="section-kicker">BETA PLAN PREVIEW · PRICING COMING SOON</span>
-          <h2>Start small. Scale the certificate estate.</h2>
-          <div className="pricing-grid">
-            {plans.map(([name, limit, description]) => (
-              <article key={name}>
-                <h3>{name}</h3>
-                <strong>Up to {limit}</strong>
-                <span>certificates</span>
-                <p>{description}</p>
-              </article>
-            ))}
+          <span className="section-kicker">PRICING</span>
+          <h2>One plan. Every feature.</h2>
+          <div className="pricing-grid pricing-single">
+            <article>
+              <h3>Atlas CertOps</h3>
+              <strong>{planPrice || 'Pricing announced at launch'}</strong>
+              <span>Up to {planCertificateLimit} certificates</span>
+              <ul className="plan-features">
+                {planFeatures.map((feature) => (
+                  <li key={feature}>
+                    <Check size={14} /> {feature}
+                  </li>
+                ))}
+              </ul>
+            </article>
           </div>
         </section>
         <section className="security-summary">

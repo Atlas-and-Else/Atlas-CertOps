@@ -1,19 +1,4 @@
-import {
-  Activity,
-  Bell,
-  BookOpen,
-  Boxes,
-  Gauge,
-  KeyRound,
-  LifeBuoy,
-  Menu,
-  RefreshCw,
-  Settings,
-  ShieldCheck,
-  Users,
-  X,
-  Zap,
-} from 'lucide-react'
+import { Bell, BookOpen, Boxes, Gauge, KeyRound, LifeBuoy, Menu, RefreshCw, ShieldCheck, Users, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { AccountMenu } from './AccountMenu'
@@ -28,9 +13,6 @@ const nav = [
   ['/customers', 'Customers', Users],
   ['/deployments', 'Deployment Targets', Boxes],
   ['/runbooks', 'Runbooks', BookOpen],
-  ['/activity', 'Activity', Activity],
-  ['/integrations', 'Integrations', Zap],
-  ['/settings', 'Settings', Settings],
 ] as const
 
 export function Layout() {

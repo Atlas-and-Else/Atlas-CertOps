@@ -80,7 +80,6 @@ export function Dashboard() {
           </ol>
         </section>
       )}
-      {data.mode === 'demo' && <LiveCertificatePanel />}
       <section className="metric-grid">
         <Metric
           tag={data.mode === 'demo' ? 'DEMO' : 'LIVE'}
@@ -257,6 +256,7 @@ export function Dashboard() {
           </div>
         </section>
       </div>
+      {data.mode === 'demo' && <LiveCertificatePanel />}
     </>
   )
 }

@@ -3,7 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { useAuth } from './context/AuthContext'
 import { DemoDataProvider, SupabaseDataProvider } from './context/DataContext'
-import { Login, Onboarding, Signup } from './pages/Login'
+import { ForgotPassword, Login, Onboarding, ResetPassword, Signup } from './pages/Login'
 import { ContactPage, DocumentationPage, Landing, NotFoundPage, TrustPage } from './pages/Public'
 
 const Dashboard = lazy(() => import('./pages/Dashboard').then((module) => ({ default: module.Dashboard })))
@@ -20,7 +20,6 @@ const DeploymentDetail = lazy(() =>
 )
 const Runbooks = lazy(() => import('./pages/Operations').then((module) => ({ default: module.Runbooks })))
 const ActivityPage = lazy(() => import('./pages/Operations').then((module) => ({ default: module.ActivityPage })))
-const Integrations = lazy(() => import('./pages/Operations').then((module) => ({ default: module.Integrations })))
 const SettingsPage = lazy(() => import('./pages/Operations').then((module) => ({ default: module.SettingsPage })))
 
 function WorkspaceRoutes() {
@@ -36,7 +35,6 @@ function WorkspaceRoutes() {
       <Route path="deployments/:id" element={<DeploymentDetail />} />
       <Route path="runbooks" element={<Runbooks />} />
       <Route path="activity" element={<ActivityPage />} />
-      <Route path="integrations" element={<Integrations />} />
       <Route path="settings" element={<SettingsPage />} />
       <Route path="*" element={<NotFoundPage workspace />} />
     </>
@@ -98,6 +96,8 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/demo" element={<DemoShell />}>
           {WorkspaceRoutes()}
         </Route>
