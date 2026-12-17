@@ -118,7 +118,8 @@ describe('route isolation', () => {
   })
   it('does not load demo fixtures for an unavailable production provider', async () => {
     renderRoute('/app')
-    expect(await screen.findByText('Sign in to Atlas')).toBeInTheDocument()
+    // With no Supabase configuration (as in CI), /app shows the configuration notice, never demo data.
+    expect(await screen.findByRole('heading', { name: /Sign in to Atlas|Production is not configured/ })).toBeInTheDocument()
     expect(screen.queryByText('Acme Managed Services')).not.toBeInTheDocument()
   })
 })
