@@ -4,7 +4,16 @@ import { AccountMenu } from './AccountMenu'
 
 describe('AccountMenu', () => {
   it('exposes identity and role through an accessible menu', () => {
-    render(<AccountMenu name="Maya Chen" email="maya@example.com" organizationName="Acme Operations" role="admin" onOpenSettings={vi.fn()} onSignOut={vi.fn()} />)
+    render(
+      <AccountMenu
+        name="Maya Chen"
+        email="maya@example.com"
+        organizationName="Acme Operations"
+        role="admin"
+        onOpenSettings={vi.fn()}
+        onSignOut={vi.fn()}
+      />,
+    )
     const trigger = screen.getByRole('button', { name: 'Account menu' })
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(trigger)
@@ -15,9 +24,22 @@ describe('AccountMenu', () => {
   })
 
   it('awaits session sign-out and invokes the authenticated-shell redirect', async () => {
-    let sessionActive = true; let destination = ''
-    const signOutAndRedirect = vi.fn(async () => { sessionActive = false; destination = '/login' })
-    render(<AccountMenu name="Maya Chen" email="maya@example.com" organizationName="Acme Operations" role="operator" onOpenSettings={vi.fn()} onSignOut={signOutAndRedirect} />)
+    let sessionActive = true
+    let destination = ''
+    const signOutAndRedirect = vi.fn(async () => {
+      sessionActive = false
+      destination = '/login'
+    })
+    render(
+      <AccountMenu
+        name="Maya Chen"
+        email="maya@example.com"
+        organizationName="Acme Operations"
+        role="operator"
+        onOpenSettings={vi.fn()}
+        onSignOut={signOutAndRedirect}
+      />,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
     await waitFor(() => expect(signOutAndRedirect).toHaveBeenCalledOnce())
@@ -27,7 +49,16 @@ describe('AccountMenu', () => {
 
   it('opens account and organization settings from the menu', () => {
     const openSettings = vi.fn()
-    render(<AccountMenu name="Maya Chen" email="maya@example.com" organizationName="Acme Operations" role="owner" onOpenSettings={openSettings} onSignOut={vi.fn()} />)
+    render(
+      <AccountMenu
+        name="Maya Chen"
+        email="maya@example.com"
+        organizationName="Acme Operations"
+        role="owner"
+        onOpenSettings={openSettings}
+        onSignOut={vi.fn()}
+      />,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Account & organization' }))
     expect(openSettings).toHaveBeenCalledOnce()

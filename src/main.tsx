@@ -6,4 +6,14 @@ import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { AuthProvider } from './context/AuthContext'
 import './styles/app.css'
 
-createRoot(document.getElementById('root')!).render(<StrictMode><AppErrorBoundary><BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter></AppErrorBoundary></StrictMode>)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <AppErrorBoundary>
+      <BrowserRouter>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </BrowserRouter>
+    </AppErrorBoundary>
+  </StrictMode>,
+)
