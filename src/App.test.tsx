@@ -5,12 +5,21 @@ import App from './App'
 import { AuthProvider } from './context/AuthContext'
 import { demoData } from './data/demo'
 
-const renderRoute = (route: string) => render(<MemoryRouter initialEntries={[route]}><AuthProvider><App /></AuthProvider></MemoryRouter>)
+const renderRoute = (route: string) =>
+  render(
+    <MemoryRouter initialEntries={[route]}>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </MemoryRouter>,
+  )
 
 describe('route isolation', () => {
   it('renders a public product landing page at the root route', async () => {
     renderRoute('/')
-    expect(await screen.findByRole('heading', { name: 'Certificate lifecycle operations without enterprise PKI overhead.' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Certificate lifecycle operations without enterprise PKI overhead.' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Explore the live demo/ })).toHaveAttribute('href', '/demo')
   })
   it('renders the anonymous demo with fictional fixtures', async () => {
@@ -53,12 +62,18 @@ describe('route isolation', () => {
   )
   it('supports certificate to target to customer navigation for the failed validation story', async () => {
     const certificateView = renderRoute('/demo/certificates/cert-4')
-    expect(await screen.findByRole('link', { name: /Staging Citrix Gateway/ })).toHaveAttribute('href', '/demo/deployments/dep-6')
+    expect(await screen.findByRole('link', { name: /Staging Citrix Gateway/ })).toHaveAttribute(
+      'href',
+      '/demo/deployments/dep-6',
+    )
     certificateView.unmount()
     renderRoute('/demo/deployments/dep-6')
     expect(await screen.findByRole('heading', { name: 'Staging Citrix Gateway' })).toBeInTheDocument()
     expect(document.querySelector('a.simple-row[href="/demo/certificates/cert-4"]')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Open Northstar Health/ })).toHaveAttribute('href', '/demo/customers/cust-northstar')
+    expect(screen.getByRole('link', { name: /Open Northstar Health/ })).toHaveAttribute(
+      'href',
+      '/demo/customers/cust-northstar',
+    )
     expect(screen.getByText(/Observed: Endpoint still presents expired serial/)).toBeInTheDocument()
   })
   it('presents renewal lifecycle state, blockers, ownership, and validation closure requirements', async () => {
@@ -71,9 +86,21 @@ describe('route isolation', () => {
     expect(screen.getAllByText('Cannot close until verified').length).toBeGreaterThan(0)
     expect(screen.getAllByRole('list', { name: 'Renewal lifecycle' }).length).toBe(demoData.workflows.length)
   })
+  it('takes a pass or fail result for validation tasks and blocks them until deployment is done', async () => {
+    renderRoute('/demo/renewals')
+    expect(await screen.findByRole('heading', { name: 'Renewal operations' })).toBeInTheDocument()
+    const passed = screen.getAllByRole('button', { name: 'Passed' })
+    expect(passed.length).toBeGreaterThan(0)
+    passed.forEach((button) => expect(button).toBeDisabled())
+    expect(screen.getAllByRole('button', { name: 'Failed' }).length).toBe(passed.length)
+    expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Close renewal' })).not.toBeInTheDocument()
+  })
   it('renders public documentation and security routes', async () => {
     const docs = renderRoute('/docs')
-    expect(await screen.findByRole('heading', { name: "Operate the certificate lifecycle’s last mile." })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Operate the certificate lifecycle’s last mile.' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Demo and production workspaces' })).toBeInTheDocument()
     docs.unmount()
     renderRoute('/security')
@@ -83,15 +110,16 @@ describe('route isolation', () => {
   })
   it('shows a real not-found page for invalid public and demo routes', async () => {
     const publicView = renderRoute('/not-a-real-route')
-    expect(await screen.findByRole('heading', { name: "This page isn’t in the Atlas map." })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'This page isn’t in the Atlas map.' })).toBeInTheDocument()
     publicView.unmount()
     renderRoute('/demo/not-a-real-route')
-    expect(await screen.findByRole('heading', { name: "This page isn’t in the Atlas map." })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'This page isn’t in the Atlas map.' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open demo' })).toHaveAttribute('href', '/demo')
   })
   it('does not load demo fixtures for an unavailable production provider', async () => {
     renderRoute('/app')
-    expect(await screen.findByText('Sign in to Atlas')).toBeInTheDocument()
+    // With no Supabase configuration (as in CI), /app shows the configuration notice, never demo data.
+    expect(await screen.findByRole('heading', { name: /Sign in to Atlas|Production is not configured/ })).toBeInTheDocument()
     expect(screen.queryByText('Acme Managed Services')).not.toBeInTheDocument()
   })
 })

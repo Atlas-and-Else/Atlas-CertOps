@@ -22,11 +22,20 @@ afterEach(() => {
 
 describe('demo certificate service', () => {
   it('requests the isolated demo endpoint and caches a valid response', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [certificate], inspectedAt: certificate.inspectedAt }), { status: 200 }))
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ items: [certificate], inspectedAt: certificate.inspectedAt }), { status: 200 }),
+      )
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(fetchDemoCertificates(true)).resolves.toEqual({ items: [certificate], refreshedAt: certificate.inspectedAt })
-    expect(fetchMock).toHaveBeenCalledWith('/api/demo-certificates?refresh=1', { headers: { Accept: 'application/json' } })
+    await expect(fetchDemoCertificates(true)).resolves.toEqual({
+      items: [certificate],
+      refreshedAt: certificate.inspectedAt,
+    })
+    expect(fetchMock).toHaveBeenCalledWith('/api/demo-certificates?refresh=1', {
+      headers: { Accept: 'application/json' },
+    })
     expect(readCachedDemoCertificates()).toEqual({ items: [certificate], refreshedAt: certificate.inspectedAt })
   })
 
