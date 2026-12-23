@@ -1,14 +1,13 @@
 import { ArrowRight, Check, Network, ShieldCheck, Workflow } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { documentationUrl, planCertificateLimit, planPrice, publicAppUrl, supportHref } from '../lib/config'
+import { documentationUrl, publicAppUrl, supportEmail, supportHref } from '../lib/config'
 
 const planFeatures = [
-  'Every feature, no tiers',
-  'Daily expiry alerts for your team',
-  'Unlimited customers and deployment targets',
-  'CSV import and export',
-  'Owner, Admin, Operator and Viewer roles',
+  'Inventory, deployment targets and renewal workflows',
+  'Vendor handoffs and operator validation records',
+  'CSV inventory import and export',
+  'Role-based workspace design',
 ] as const
 
 function SeoSync() {
@@ -34,8 +33,8 @@ function PublicHeader() {
       <nav aria-label="Public navigation">
         <Link to="/demo">Live Demo</Link>
         <Link to="/login">Sign In</Link>
-        <Link className="button primary" to="/signup">
-          Start Free
+        <Link className="button primary" to="/demo">
+          Try Demo
         </Link>
       </nav>
     </header>
@@ -73,8 +72,8 @@ export function Landing() {
               <Link className="button primary" to="/demo">
                 Explore the live demo <ArrowRight size={15} />
               </Link>
-              <Link className="button secondary" to="/signup">
-                Create a workspace
+              <Link className="button secondary" to="/docs">
+                See how it works
               </Link>
             </div>
             <small>Built for MSPs, infrastructure teams, and mixed manual and automated estates.</small>
@@ -143,8 +142,7 @@ export function Landing() {
             <span className="section-kicker">EXPLORE WITHOUT AN ACCOUNT</span>
             <h2>See a complete renewal story in the public demo.</h2>
             <p>
-              Live certificate metadata from curated public endpoints sits beside clearly labeled fictional operations
-              data.
+              Explore clearly labeled fictional operational data, from a blocked vendor handoff to deployment and validation.
             </p>
           </div>
           <Link className="button primary" to="/demo">
@@ -152,13 +150,13 @@ export function Landing() {
           </Link>
         </section>
         <section className="pricing-section">
-          <span className="section-kicker">PRICING</span>
-          <h2>One plan. Every feature.</h2>
+          <span className="section-kicker">PRODUCT EVALUATION</span>
+          <h2>Explore the operational workflow before committing.</h2>
           <div className="pricing-grid pricing-single">
             <article>
               <h3>Atlas CertOps</h3>
-              <strong>{planPrice || 'Pricing announced at launch'}</strong>
-              <span>Up to {planCertificateLimit} certificates</span>
+              <strong>Interactive preview</strong>
+              <span>Commercial licensing terms are not yet finalized.</span>
               <ul className="plan-features">
                 {planFeatures.map((feature) => (
                   <li key={feature}>
@@ -174,7 +172,7 @@ export function Landing() {
           <div>
             <h2>Operational metadata—not private-key custody.</h2>
             <p>
-              Atlas does not issue certificates or store private keys. Production tenant isolation is enforced with
+              Atlas does not issue certificates or store private keys. Production workspaces are designed around
               Supabase Row Level Security.
             </p>
             <Link to="/security">
@@ -184,9 +182,9 @@ export function Landing() {
         </section>
         <section className="final-cta">
           <h2>Make certificate replacement an operation you can see.</h2>
-          <p>Join the Atlas CertOps private beta.</p>
-          <Link className="button primary" to="/signup">
-            Start free
+          <p>See the full workflow with fictional data. No account required.</p>
+          <Link className="button primary" to="/demo">
+            Open demo
           </Link>
         </section>
       </main>
@@ -206,7 +204,7 @@ const legalCopy = {
   ],
   security: [
     'Security at Atlas CertOps',
-    'Atlas stores operational certificate metadata, not certificate private keys. Authenticated workspaces use Supabase Auth and organization-scoped Row Level Security. Public demo inspection is restricted to a curated hostname allowlist and does not accept arbitrary scan targets. No third-party security certification is claimed.',
+    'Atlas stores operational certificate metadata, not certificate private keys. Authenticated workspaces use Supabase Auth and organization-scoped Row Level Security. The public demo uses fictional data and does not perform arbitrary endpoint inspection. No third-party security certification is claimed.',
   ],
 } as const
 export function TrustPage({ kind }: { kind: keyof typeof legalCopy }) {
@@ -271,8 +269,7 @@ export function DocumentationPage() {
         <section className="trust-section">
           <h2>Demo and production workspaces</h2>
           <p>
-            <strong>Demo:</strong> <code>/demo</code> is public, uses fictional in-memory operations data, and may show
-            separately labeled live TLS metadata from curated public endpoints. Changes reset on refresh.
+            <strong>Demo:</strong> <code>/demo</code> is public, uses fictional in-memory operations data. Changes reset on refresh.
           </p>
           <p>
             <strong>Production:</strong> <code>/app</code> requires Supabase authentication and an organization
@@ -345,8 +342,7 @@ export function SecurityPageContent() {
         <h2>Current limitations</h2>
         <p>
           Atlas is in private beta. It does not claim a formal compliance certification, guaranteed uptime, completed
-          penetration test, or private-network collector capability. Public TLS inspection is limited to curated
-          allowlisted endpoints and is separate from fictional demo workflows.
+          penetration test, automated endpoint validation, or private-network collector capability.
         </p>
       </section>
       <section className="trust-section">
@@ -365,15 +361,14 @@ export function ContactPage() {
     <div className="public-site">
       <PublicHeader />
       <main className="trust-page">
-        <span className="section-kicker">BETA SUPPORT</span>
-        <h1>Talk to the Atlas team.</h1>
+        <span className="section-kicker">CONTACT</span>
+        <h1>Contact Atlas CertOps.</h1>
         <p>
-          Support and feedback contact is configured per deployment. This environment does not yet publish a support
-          address.
+          {supportEmail
+            ? 'For product inquiries and beta feedback, use the email address below.'
+            : 'An email contact has not been configured for this deployment.'}
         </p>
-        <p className="draft-notice">
-          Set <code>VITE_SUPPORT_EMAIL</code> before public beta to enable direct support and feedback links.
-        </p>
+        {supportEmail && <p><a href={supportHref('Atlas CertOps product inquiry')}>{supportEmail}</a></p>}
         <Link className="button secondary" to="/demo">
           Explore the demo
         </Link>

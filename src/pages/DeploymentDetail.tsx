@@ -30,7 +30,7 @@ export function DeploymentDetail() {
   const tasks = data.tasks.filter((item) => item.deploymentId === deployment.id)
   const workflowIds = new Set(tasks.map((item) => item.workflowId))
   const workflows = data.workflows.filter((item) => workflowIds.has(item.id))
-  const currentWorkflow = workflows.find((item) => !['Completed', 'Failed'].includes(item.status)) ?? workflows[0]
+  const currentWorkflow = workflows.find((item) => item.status !== 'Completed') ?? workflows[0]
   const runbook = data.runbooks.find((item) => item.deploymentId === deployment.id)
   const relatedIds = new Set([deployment.id, certificate?.id, ...tasks.map((item) => item.id)].filter(Boolean))
   const events = data.auditEvents.filter((item) => relatedIds.has(item.entityId))
