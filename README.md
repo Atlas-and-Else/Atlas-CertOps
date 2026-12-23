@@ -4,7 +4,7 @@ Certificate lifecycle operations for MSPs and lean infrastructure teams. Atlas t
 
 ## Operating modes
 
-- `/demo` is a public sales workspace with fictional data held in browser memory. It resets on refresh and never touches Supabase. A panel at the bottom of the demo dashboard shows read-only TLS metadata for a curated list of public sites.
+- `/demo` is a public sales workspace with fictional data held in browser memory. It resets on refresh and never touches Supabase. The dashboard includes a guided example; the Reset demo link restores the initial fictional workspace.
 - `/app` is the signed-in production workspace. It loads only rows that Row Level Security lets the user see, and shows a real error instead of falling back to demo data.
 - `/login`, `/signup`, `/forgot-password` and `/reset-password` use Supabase Auth. `/onboarding` creates a new organization with the signed-in user as Owner.
 
@@ -71,9 +71,9 @@ Expiry alerts need no function or keys: the migration schedules `public.create_e
 | `VITE_SUPABASE_URL` | For `/app` | Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | For `/app` | Browser-safe publishable key |
 | `VITE_PUBLIC_APP_URL` | Yes | Canonical app URL |
-| `VITE_SUPPORT_EMAIL` | Yes | Support address shown in the app (use the company address, not a personal one) |
-| `VITE_PLAN_PRICE` | When selling | Price text on the landing page, e.g. `$X per year`. Leave unset until checkout is live |
-| `VITE_PLAN_CERTIFICATE_LIMIT` | No | Certificate cap shown on the landing page (default 250) |
+| `VITE_SUPPORT_EMAIL` | Yes | Company product inquiry address shown in the app |
+| `VITE_PLAN_PRICE` | No | Legacy setting; not displayed during evaluation |
+| `VITE_PLAN_CERTIFICATE_LIMIT` | No | Legacy setting; no cap is marketed or enforced |
 | `VITE_DOCUMENTATION_URL` | No | External docs link; defaults to the built-in `/docs` page |
 
 ## Hosting
@@ -82,7 +82,7 @@ Static build on Cloudflare Workers (static assets), deployed by Workers Builds o
 
 ## Not included yet
 
-- Billing. Add Stripe Checkout and the customer portal before taking payment.
+- Commercial release plan, license packaging and payment/delivery workflow. No checkout is enabled.
 - Terms of Service, Privacy Policy and refund policy are placeholders. They need legal review before launch.
 - Plan limits in `plan_limits` are not enforced.
 
