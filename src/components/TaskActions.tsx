@@ -54,9 +54,9 @@ export function TaskActions({ task }: { task: RenewalTask }) {
           Mark complete
         </button>
       )}
-      {task.status === 'Failed' && (
-        <button className="button tiny" disabled={busy} onClick={() => void run(() => data.retryTask(task.id))}>
-          Retry
+      {['Failed', 'Blocked'].includes(task.status) && (
+        <button className="button tiny" disabled={busy || blocked} onClick={() => void run(() => data.retryTask(task.id))}>
+          {task.status === 'Blocked' ? 'Resume task' : 'Retry'}
         </button>
       )}
       {error && <small className="form-error">{error}</small>}
@@ -75,6 +75,7 @@ export function CloseRenewal({ workflow, tasks }: { workflow: RenewalWorkflow; t
     const form = new FormData(event.currentTarget)
     const expires = new Date(String(form.get('expiresAt')))
     if (Number.isNaN(expires.getTime())) return setError('Enter the renewed certificate’s expiration date.')
+    if (expires.getTime() <= Date.now()) return setError('The renewed certificate must expire in the future.')
     setBusy(true)
     setError('')
     try {
@@ -93,8 +94,8 @@ export function CloseRenewal({ workflow, tasks }: { workflow: RenewalWorkflow; t
     <form className="close-renewal" onSubmit={submit}>
       <strong>All tasks are done. Record the renewed certificate to close this renewal.</strong>
       <label>
-        New expiration
-        <input name="expiresAt" type="date" required />
+        New expiration (local time)
+        <input name="expiresAt" type="datetime-local" required />
       </label>
       <label>
         Serial number <small>optional</small>

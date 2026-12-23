@@ -62,8 +62,8 @@ export function Layout() {
         <div className="sidebar-footer">
           {isDemo && (
             <div className="demo-cta">
-              <strong>Ready for your own estate?</strong>
-              <Link to="/signup">Start free</Link>
+              <strong>Explore the product</strong>
+              <Link to="/">Product overview</Link>
             </div>
           )}
           <div className="sidebar-help">
@@ -71,9 +71,9 @@ export function Layout() {
               <BookOpen size={13} />
               Documentation
             </a>
-            <a href={supportHref('Atlas CertOps support request')}>
+            <a href={supportHref('Atlas CertOps product inquiry')}>
               <LifeBuoy size={13} />
-              Support
+              Contact
             </a>
           </div>
           <div className="security-note">
@@ -120,8 +120,8 @@ export function Layout() {
           </div>
           <div className="topbar-actions">
             {isDemo && (
-              <Link className="topbar-cta" to="/signup">
-                Create workspace
+              <Link className="topbar-cta" to="/docs">
+                Documentation
               </Link>
             )}
             <button
@@ -158,7 +158,7 @@ export function Layout() {
         {isDemo && (
           <div className="demo-banner">
             <span>DEMO WORKSPACE</span> Fictional operational data · Changes reset when refreshed.{' '}
-            <Link to="/signup">Start free</Link>
+            <a href="/demo">Reset demo</a>
           </div>
         )}
         <main className="content">
