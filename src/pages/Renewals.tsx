@@ -1,6 +1,6 @@
-import { AlertTriangle, Check, ChevronDown, CircleAlert, Clock3, RotateCw, Server } from 'lucide-react'
+import { AlertTriangle, Check, ChevronDown, CircleAlert, Clock3, RotateCw, Search, Server } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { EmptyState } from '../components/EmptyState'
 import { Modal } from '../components/Modal'
 import { PageHeader } from '../components/PageHeader'
@@ -16,7 +16,22 @@ export function Renewals() {
   const data = useData()
   const { path } = useAppPath()
   const [showStart, setShowStart] = useState(false)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('All renewals')
+  const { hash } = useLocation()
   const workflows = [...data.workflows].sort((a, b) => daysUntil(a.dueDate) - daysUntil(b.dueDate))
+  const focusedId = workflows.find((workflow) => hash === `#${workflow.id}`)?.id
+  const displayed = workflows.filter((workflow) => {
+    if (focusedId) return workflow.id === focusedId
+    const cert = data.certificates.find((item) => item.id === workflow.certificateId)
+    const customer = data.customers.find((item) => item.id === cert?.customerId)
+    const tasks = data.tasks.filter((task) => task.workflowId === workflow.id)
+    const evidence = workflowEvidence(workflow, tasks)
+    const haystack = [cert?.commonName, cert?.environment, customer?.name, workflow.owner, evidence.currentOwner, ...tasks.map((task) => task.title)].join(' ').toLowerCase()
+    return haystack.includes(query.trim().toLowerCase()) &&
+      (filter === 'All renewals' || (filter === 'Open' && !evidence.closed) ||
+        (filter === 'Blocked or failed' && evidence.blockers.length > 0) || (filter === 'Closed' && evidence.closed))
+  })
   return (
     <>
       <PageHeader
@@ -60,14 +75,23 @@ export function Renewals() {
           <strong>{workflows.filter((workflow) => workflow.status === 'Completed').length}</strong>
         </span>
       </div>
-      {workflows.length === 0 ? (
+      {focusedId ? (
+        <div className="toolbar"><span className="result-count">Viewing one renewal</span><Link className="button secondary" to={path('/renewals')} onClick={() => { setQuery(''); setFilter('All renewals') }}>Show all renewals</Link></div>
+      ) : (
+        <div className="toolbar">
+          <label className="search"><Search size={17} /><input aria-label="Search renewals" placeholder="Search certificates, customers, owners…" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+          <label className="select"><select aria-label="Filter renewals" value={filter} onChange={(event) => setFilter(event.target.value)}>{['All renewals','Open','Blocked or failed','Closed'].map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
+          <span className="result-count">{displayed.length} of {workflows.length} renewals</span>
+        </div>
+      )}
+      {displayed.length === 0 ? (
         <EmptyState
-          title="No renewals in progress"
-          description="Start a renewal after adding a certificate and its deployment targets."
+          title={workflows.length ? "No matching renewals" : "No renewals in progress"}
+          description={workflows.length ? "Try another search or filter to show more renewals." : "Start a renewal after adding a certificate and its deployment targets."}
         />
       ) : (
         <div className="renewal-stack">
-          {workflows.map((workflow) => {
+          {displayed.map((workflow) => {
             const certificate = data.certificates.find((item) => item.id === workflow.certificateId)
             if (!certificate) return null
             const customer = data.customers.find((item) => item.id === certificate.customerId)
@@ -123,7 +147,7 @@ export function Renewals() {
                     <div className="task-section-heading">
                       <div>
                         <strong>Execution tasks</strong>
-                        <span>Deployment completion does not close the renewal.</span>
+                        <span>Deployment completion does not close the renewal. Record the actual outcome of each required check; this app does not run endpoint probes.</span>
                       </div>
                       <Link to={path(`/certificates/${certificate.id}`)}>Open certificate</Link>
                     </div>
@@ -183,10 +207,19 @@ function StartRenewal({ onClose }: { onClose(): void }) {
   const [error, setError] = useState('')
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    const certificateId = String(new FormData(event.currentTarget).get('certificateId'))
+    if (data.workflows.some((workflow) => workflow.certificateId === certificateId && workflow.status !== 'Completed')) {
+      setError('An active renewal already exists for this certificate.')
+      return
+    }
+    if (!data.deployments.some((deployment) => deployment.certificateId === certificateId)) {
+      setError('Add at least one deployment target before starting a renewal.')
+      return
+    }
     setBusy(true)
     setError('')
     try {
-      await data.startRenewal(String(new FormData(event.currentTarget).get('certificateId')))
+      await data.startRenewal(certificateId)
       onClose()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to start renewal.')

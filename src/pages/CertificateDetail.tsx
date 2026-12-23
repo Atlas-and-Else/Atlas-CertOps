@@ -6,7 +6,7 @@ import { PageHeader } from '../components/PageHeader'
 import { StatusBadge } from '../components/StatusBadge'
 import { WorkflowTimeline } from '../components/WorkflowTimeline'
 import { useData } from '../context/DataContext'
-import { certificateStatus, daysUntil, formatDate, progressForTasks } from '../lib/domain'
+import { certificateStatus, daysUntil, formatDate, progressForTasks, toLocalDateTime } from '../lib/domain'
 import { useAppPath } from '../lib/routes'
 import { TaskActions } from '../components/TaskActions'
 
@@ -27,15 +27,17 @@ export function CertificateDetail() {
   const customer = data.customers.find((c) => c.id === cert.customerId)
   const deployments = data.deployments.filter((d) => d.certificateId === cert.id)
   const certificateWorkflows = data.workflows.filter((w) => w.certificateId === cert.id)
-  const activeWorkflow = certificateWorkflows.find((w) => !['Completed', 'Failed'].includes(w.status))
+  const activeWorkflow = certificateWorkflows.find((w) => w.status !== 'Completed')
   const workflow =
     activeWorkflow ??
     [...certificateWorkflows].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())[0]
   const tasks = data.tasks.filter((t) => t.workflowId === workflow?.id)
-  const validations = data.validations.filter((v) => v.certificateId === cert.id)
+  const validations = data.validations
+    .filter((v) => v.certificateId === cert.id)
+    .sort((a, b) => new Date(b.checkedAt).getTime() - new Date(a.checkedAt).getTime())
   const events = data.auditEvents.filter(
     (e) =>
-      e.entityId === cert.id || tasks.some((t) => t.id === e.entityId) || deployments.some((d) => d.id === e.entityId),
+      e.entityId === cert.id || e.entityId === workflow?.id || tasks.some((t) => t.id === e.entityId) || deployments.some((d) => d.id === e.entityId),
   )
   return (
     <>
@@ -401,7 +403,7 @@ function EditCertificate({
         </label>
         <label>
           Expiration
-          <input name="expiresAt" type="datetime-local" required defaultValue={certificate.expiresAt.slice(0, 16)} />
+          <input name="expiresAt" type="datetime-local" required defaultValue={toLocalDateTime(certificate.expiresAt)} />
         </label>
         <label className="full">
           Notes

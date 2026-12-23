@@ -6,7 +6,7 @@ import { Modal } from '../components/Modal'
 import { PageHeader } from '../components/PageHeader'
 import { StatusBadge } from '../components/StatusBadge'
 import { useData } from '../context/DataContext'
-import { certificateStatus, daysUntil } from '../lib/domain'
+import { certificateStatus, daysUntil, expirationStatus, latestValidationResults } from '../lib/domain'
 import { useAppPath } from '../lib/routes'
 
 export function Customers() {
@@ -161,7 +161,7 @@ export function CustomerDetail() {
           <h3>Certificates</h3>
         </div>
         <div className="metric warning">
-          <strong>{certs.filter((certificate) => daysUntil(certificate.expiresAt) <= 30).length}</strong>
+          <strong>{certs.filter((certificate) => ['Critical', 'Expiring Soon'].includes(expirationStatus(certificate.expiresAt))).length}</strong>
           <h3>Expiring soon</h3>
         </div>
         <div className="metric">
@@ -171,7 +171,7 @@ export function CustomerDetail() {
         <div className="metric critical">
           <strong>
             {
-              data.validations.filter(
+              latestValidationResults(data.validations).filter(
                 (validation) =>
                   !validation.success && certs.some((certificate) => certificate.id === validation.certificateId),
               ).length

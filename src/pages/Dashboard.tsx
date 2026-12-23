@@ -12,24 +12,26 @@ import { Link } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { StatusBadge } from '../components/StatusBadge'
 import { useData } from '../context/DataContext'
-import { certificateStatus, daysUntil, formatDate, progressForTasks } from '../lib/domain'
+import { certificateStatus, daysUntil, expirationStatus, formatDate, latestValidationResults, progressForTasks } from '../lib/domain'
 import { certificateInventoryCsv, downloadCsv } from '../lib/export'
 import { useAppPath } from '../lib/routes'
 
 export function Dashboard() {
   const data = useData()
   const { path } = useAppPath()
-  const count = (status: string) => data.certificates.filter((cert) => certificateStatus(cert) === status).length
   const active = data.workflows.filter((workflow) => !['Completed'].includes(workflow.status))
   const vendorBlocked = data.tasks.filter((task) => task.type === 'Vendor Handoff' && task.status === 'Blocked')
   const needsAttention = data.certificates
-    .filter((cert) => ['Critical', 'Expired', 'Validation Failed'].includes(certificateStatus(cert)))
+    .filter((cert) =>
+      ['Critical', 'Expired'].includes(expirationStatus(cert.expiresAt)) ||
+      certificateStatus(cert) === 'Validation Failed',
+    )
     .sort((a, b) => daysUntil(a.expiresAt) - daysUntil(b.expiresAt))
   return (
     <>
       <PageHeader
         eyebrow="Operations overview"
-        title={data.mode === 'demo' ? 'Good morning, Alex.' : 'Operations overview'}
+        title="Certificate operations"
         description="Here’s what can expire or break next across your managed estate."
         actions={
           <>
@@ -78,13 +80,27 @@ export function Dashboard() {
           </ol>
         </section>
       )}
+      {data.mode === 'demo' && (
+        <section className="onboarding-checklist demo-story">
+          <div>
+            <span className="source-label">GUIDED DEMO · FICTIONAL DATA</span>
+            <h2>Issued is not deployed. Deployed is not verified.</h2>
+            <p>Follow a certificate change from deployment through validation. See how a blocked handoff or failed check keeps the renewal open.</p>
+          </div>
+          <ol>
+            <li><Link to={path('/certificates/cert-4')}>1. See the Citrix certificate and its evidence <ArrowRight size={14} /></Link></li>
+            <li><Link to={path('/renewals#wf-3')}>2. Resolve the failed validation and close the renewal <ArrowRight size={14} /></Link></li>
+            <li><Link to={path('/renewals#wf-2')}>3. Explore a vendor-blocked renewal <ArrowRight size={14} /></Link></li>
+          </ol>
+        </section>
+      )}
       <section className="metric-grid">
         <Metric
           tag={data.mode === 'demo' ? 'DEMO' : 'LIVE'}
           icon={<KeyRound />}
           label="Certificates monitored"
           value={data.certificates.length}
-          sub="Across 3 customers"
+          sub={`Across ${data.customers.length} customer${data.customers.length === 1 ? "" : "s"}`}
         />
         <Metric
           tag={data.mode === 'demo' ? 'DEMO' : 'LIVE'}
@@ -93,7 +109,7 @@ export function Dashboard() {
           value={
             data.certificates.filter((cert) => {
               const days = daysUntil(cert.expiresAt)
-              return days >= 0 && days <= 30
+              return expirationStatus(cert.expiresAt) !== 'Expired' && days <= 30
             }).length
           }
           sub="Requires planning"
@@ -103,7 +119,7 @@ export function Dashboard() {
           tag={data.mode === 'demo' ? 'DEMO' : 'LIVE'}
           icon={<ShieldAlert />}
           label="Critical within 7 days"
-          value={count('Critical') + count('Renewal In Progress')}
+          value={data.certificates.filter((cert) => expirationStatus(cert.expiresAt) === 'Critical').length}
           sub="Immediate action"
           tone="critical"
         />
@@ -111,7 +127,7 @@ export function Dashboard() {
           tag={data.mode === 'demo' ? 'DEMO' : 'LIVE'}
           icon={<TimerOff />}
           label="Expired"
-          value={count('Expired') + count('Validation Failed')}
+          value={data.certificates.filter((cert) => expirationStatus(cert.expiresAt) === 'Expired').length}
           sub="Service risk"
           tone="critical"
         />
@@ -127,7 +143,7 @@ export function Dashboard() {
           tag={data.mode === 'demo' ? 'DEMO' : 'LIVE'}
           icon={<AlertTriangle />}
           label="Failed validations"
-          value={data.validations.filter((v) => !v.success).length}
+          value={latestValidationResults(data.validations).filter((v) => !v.success).length}
           sub="Deployment incomplete"
           tone="critical"
         />
@@ -144,6 +160,7 @@ export function Dashboard() {
             </Link>
           </div>
           <div className="attention-list">
+            {needsAttention.length === 0 && <p className="muted">No critical, expired, or failed-validation certificates.</p>}
             {needsAttention.map((cert) => {
               const customer = data.customers.find((item) => item.id === cert.customerId)
               return (
@@ -175,6 +192,7 @@ export function Dashboard() {
               <p>Waiting on external parties</p>
             </div>
           </div>
+          {vendorBlocked.length === 0 && <p className="muted">No vendor-blocked tasks.</p>}
           {vendorBlocked.map((task) => (
             <div className="vendor-card" key={task.id}>
               <div>
@@ -185,7 +203,7 @@ export function Dashboard() {
               <p>{task.vendor}</p>
               <div className="vendor-footer">
                 <span>Due {formatDate(task.dueDate)}</span>
-                <Link to={path('/renewals')}>Open task</Link>
+                <Link to={path(`/renewals#${task.workflowId}`)}>Open task</Link>
               </div>
             </div>
           ))}
@@ -201,12 +219,14 @@ export function Dashboard() {
             </Link>
           </div>
           <div className="workflow-list">
+            {active.length === 0 && <p className="muted">No open renewals.</p>}
             {active.map((workflow) => {
-              const cert = data.certificates.find((item) => item.id === workflow.certificateId)!
+              const cert = data.certificates.find((item) => item.id === workflow.certificateId)
+              if (!cert) return null
               const tasks = data.tasks.filter((task) => task.workflowId === workflow.id)
               const progress = progressForTasks(tasks)
               return (
-                <Link to={path(`/certificates/${cert.id}`)} className="workflow-row" key={workflow.id}>
+                <Link to={path(`/renewals#${workflow.id}`)} className="workflow-row" key={workflow.id}>
                   <div className="grow">
                     <strong>{cert.commonName}</strong>
                     <span>

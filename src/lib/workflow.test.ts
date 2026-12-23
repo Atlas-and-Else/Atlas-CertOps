@@ -41,6 +41,15 @@ describe('workflow operational evidence', () => {
     expect(evidence.stages.find((stage) => stage.key === 'vendor')?.state).toBe('blocked')
   })
 
+  it('does not report verification when a deployment remains incomplete', () => {
+    const tasks: RenewalTask[] = [
+      { ...base, id:'deploy', title:'Deploy', type:'Deployment', status:'Pending' },
+      { ...base, id:'validation', title:'Validate', type:'Validation', status:'Completed', validationResult:'Passed' },
+    ]
+    expect(workflowEvidence({...workflow,status:'Completed'},tasks).verified).toBe(false)
+    expect(workflowEvidence({...workflow,status:'Completed'},tasks).closed).toBe(false)
+  })
+
   it('does not close after deployment when validation failed', () => {
     const tasks: RenewalTask[] = [
       { ...base, id: 'deploy', title: 'Deploy', type: 'Deployment', status: 'Completed' },

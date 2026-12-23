@@ -25,7 +25,7 @@ export function Certificates() {
         .filter(
           (cert) =>
             (cert.commonName.toLowerCase().includes(query.toLowerCase()) ||
-              cert.sanNames.some((san) => san.includes(query.toLowerCase()))) &&
+              cert.sanNames.some((san) => san.toLowerCase().includes(query.toLowerCase()))) &&
             (status === 'All statuses' || certificateStatus(cert) === status) &&
             (customer === 'All customers' || cert.customerId === customer),
         )
@@ -285,7 +285,12 @@ function ImportCertificates({ onClose }: { onClose(): void }) {
   const [error, setError] = useState('')
   async function readFile(file: File | undefined) {
     setError('')
-    setResult(file ? parseCertificateCsv(await file.text()) : null)
+    try {
+      setResult(file ? parseCertificateCsv(await file.text()) : null)
+    } catch {
+      setResult(null)
+      setError('Unable to read this file. Choose a valid CSV and try again.')
+    }
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
