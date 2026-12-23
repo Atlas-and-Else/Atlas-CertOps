@@ -4,7 +4,7 @@ import { canCompleteRenewal } from '../lib/domain'
 import { supabase } from '../lib/supabase'
 import { SupabaseDataRepository } from '../services/supabaseData'
 import type { ImportedCertificateRow } from '../lib/importCsv'
-import type { AtlasData, Certificate, RenewalTask, Role } from '../types'
+import type { AtlasData, Certificate, RenewalTask, Role, ValidationCheck } from '../types'
 import { useAuth } from './AuthContext'
 
 export interface DataState extends AtlasData {
@@ -65,19 +65,41 @@ function recordDemoTask(current: AtlasData, taskId: string, outcome: 'Completed'
   const blocked = task.dependencies.some(
     (dependency) => current.tasks.find((item) => item.id === dependency)?.status !== 'Completed',
   )
-  if (outcome !== 'Failed' && blocked) throw new Error('Complete the tasks this one depends on first.')
+  if (blocked) throw new Error('Complete the tasks this one depends on first.')
+  const timestamp = new Date().toISOString()
   const updated: RenewalTask =
     outcome === 'Failed'
       ? { ...task, status: 'Failed', validationResult: 'Failed' }
       : {
           ...task,
           status: 'Completed',
-          completedAt: new Date().toISOString(),
+          completedAt: timestamp,
           validationResult: outcome === 'Passed' ? 'Passed' : task.validationResult,
         }
+  const workflow = current.workflows.find((item) => item.id === task.workflowId)
+  const tasks = current.tasks.map((item) => (item.id === taskId ? updated : item))
+  const workflowTasks = tasks.filter((item) => item.workflowId === task.workflowId)
+  const failedValidation = workflowTasks.some((item) => item.type === 'Validation' && item.status === 'Failed')
+  const validation: ValidationCheck | undefined = task.type === 'Validation' && workflow && task.deploymentId
+    ? { id: crypto.randomUUID(), certificateId: workflow.certificateId, deploymentId: task.deploymentId,
+        type: 'Manual', expected: 'Renewed certificate presented',
+        actual: outcome === 'Passed' ? 'Operator confirmed renewed certificate' : 'Operator reported failure',
+        checkedAt: timestamp, success: outcome === 'Passed' }
+    : undefined
   return {
     ...current,
-    tasks: current.tasks.map((item) => (item.id === taskId ? updated : item)),
+    tasks,
+    workflows: current.workflows.map((item) => item.id === task.workflowId
+      ? {...item, status: task.type === 'Validation' ? 'Validation In Progress' : 'Deployment In Progress'}
+      : item),
+    certificates: current.certificates.map((item) => item.id === workflow?.certificateId
+      ? {...item, statusOverride: failedValidation ? 'Validation Failed' : 'Renewal In Progress'}
+      : item),
+    deployments: current.deployments.map((item) => item.id === task.deploymentId
+      ? {...item, status: outcome === 'Failed' ? 'Failed' : 'Completed',
+          ...(task.type === 'Validation' ? {lastValidation: timestamp} : {lastDeployment: timestamp}) }
+      : item),
+    validations: validation ? [validation, ...current.validations] : current.validations,
     auditEvents: [
       {
         id: crypto.randomUUID(),
@@ -161,7 +183,8 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
       },
       async importCertificates(rows) {
         setData((current) => {
-          const customers = [...current.customers]
+          const customers = current.customers.map((customer) => ({ ...customer, environments: [...customer.environments] }))
+          const environments = [...current.environments]
           const certificates: Certificate[] = rows.map((row) => {
             let customer = customers.find((item) => item.name.toLowerCase() === row.customerName.toLowerCase())
             if (!customer) {
@@ -173,6 +196,11 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
                 environments: [],
               }
               customers.push(customer)
+            }
+            if (row.environment && !environments.some((item) =>
+              item.customerId === customer.id && item.name.toLowerCase() === row.environment.toLowerCase())) {
+              environments.push({ id: crypto.randomUUID(), customerId: customer.id, name: row.environment, kind: 'custom' })
+              customer.environments.push(row.environment)
             }
             return {
               id: crypto.randomUUID(),
@@ -192,31 +220,38 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
               notes: '',
             }
           })
-          return { ...current, customers, certificates: [...certificates, ...current.certificates] }
+          return { ...current, customers, environments, certificates: [...certificates, ...current.certificates] }
         })
       },
       async inviteMember() {
         throw new Error('Invites are disabled in the demo workspace.')
       },
       async retryTask(taskId) {
-        setData((current) => ({
-          ...current,
-          tasks: current.tasks.map((task) =>
-            task.id === taskId ? { ...task, status: 'In Progress', validationResult: undefined } : task,
-          ),
-        }))
+        setData((current) => {
+          const task = current.tasks.find((item) => item.id === taskId)
+          if (!task) return current
+          const workflow = current.workflows.find((item) => item.id === task.workflowId)
+          return {
+            ...current,
+            tasks: current.tasks.map((item) => item.id === taskId ? {...item, status: 'In Progress', validationResult: undefined} : item),
+            workflows: current.workflows.map((item) => item.id === task.workflowId
+              ? {...item, status: task.type === 'Validation' ? 'Validation In Progress' : 'Deployment In Progress'} : item),
+            certificates: current.certificates.map((item) => item.id === workflow?.certificateId
+              ? {...item, statusOverride: 'Renewal In Progress'} : item),
+          }
+        })
       },
       async startRenewal(certificateId) {
-        setData((current) => {
-          if (
-            current.workflows.some(
+        if (
+            data.workflows.some(
               (workflow) =>
-                workflow.certificateId === certificateId && !['Completed', 'Failed'].includes(workflow.status),
+                workflow.certificateId === certificateId && workflow.status !== 'Completed',
             )
           )
             throw new Error('An active renewal already exists for this certificate.')
-          const deployments = current.deployments.filter((deployment) => deployment.certificateId === certificateId)
+          const deployments = data.deployments.filter((deployment) => deployment.certificateId === certificateId)
           if (!deployments.length) throw new Error('Add at least one deployment target before starting a renewal.')
+          setData((current) => {
           const workflowId = crypto.randomUUID()
           const dueDate = new Date(Date.now() + 14 * 86_400_000).toISOString()
           const tasks: RenewalTask[] = deployments.flatMap((deployment) => {
@@ -254,6 +289,8 @@ export function DemoDataProvider({ children }: { children: ReactNode }) {
           })
           return {
             ...current,
+            certificates: current.certificates.map((item) => item.id === certificateId
+              ? {...item, statusOverride: 'Renewal In Progress'} : item),
             workflows: [
               {
                 id: workflowId,
