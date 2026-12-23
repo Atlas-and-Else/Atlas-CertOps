@@ -22,7 +22,7 @@ export function workflowEvidence(workflow: RenewalWorkflow, tasks: RenewalTask[]
   )
   const failedTask = tasks.find((task) => task.status === 'Failed')
   const deploymentComplete = complete(deploymentTasks)
-  const verified = validationPassed(validationTasks)
+  const verified = deploymentComplete && validationPassed(validationTasks)
   const closed = workflow.status === 'Completed' && verified
 
   let currentState = 'Assigned'
